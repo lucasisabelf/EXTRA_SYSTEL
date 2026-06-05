@@ -21,52 +21,32 @@ def caracter_remove(txt):
     texto = txt.replace("\n", "").replace("    ", "").replace(", ", ",").replace(" (", "(")
     return texto
 
+def analyze_file(arq, key_slice, value_slice):
+    result = {}
+    with open(arq, 'r') as f:
+        for line in f:
+            result[line[key_slice]] = caracter_remove(line[value_slice])
+    return result
+
 def conserva_analyze(arq):
     conserva_txt = open(arq, 'r')
     dict_conserva = {}
     for line in conserva_txt:
-        #dict_conserva[line[0:4]] = (line[4:194].replace('\n', '')).replace("    ", "")
-        dict_conserva[line[0:4]] =  caracter_remove(line[104:194]) if line[0:4] != '0003' else caracter_remove(line[4:40])
-
+        dict_conserva[line[0:4]] = caracter_remove(line[104:194]) if line[0:4] != '0003' else caracter_remove(line[4:40])
     conserva_txt.close()
     return dict_conserva
 
 def fraciona_analyze(arq):
-    fraciona_txt = open(arq, 'r')
-    dict_fraciona = {}
-    for line in fraciona_txt:
-        #dict_fraciona[line[0:4]] = (line[104:217].replace('\n', '')).replace("    ", "")
-        dict_fraciona[line[0:4]] = caracter_remove(line[104:])
-    fraciona_txt.close()
-    return dict_fraciona
+    return analyze_file(arq, slice(0, 4), slice(104, None))
 
 def alergia_analyze(arq):
-    camp_txt = open(arq, 'r')
-    dict_aler = {}
-    for line in camp_txt:
-        #dict_aler[line[0:4]] = caracter_remove(line[104:272].replace('\n', '')).replace("    ", "")
-        dict_aler[line[0:4]] = caracter_remove(line[104:])
-    camp_txt.close()
-    return dict_aler
+    return analyze_file(arq, slice(0, 4), slice(104, None))
 
 def forn_analyze(arq):
-    forn_txt = open(arq, 'r')
-    dict_fornecedor = {}
-    for line in forn_txt:
-
-        dict_fornecedor[line[0:4]] = caracter_remove(line[104:217])
-    forn_txt.close()
-    return dict_fornecedor
-
+    return analyze_file(arq, slice(0, 4), slice(104, 217))
 
 def info_analyze(arq):
-    info_txt = open(arq, 'r')
-    dict_info = {}
-    for line in info_txt:
-
-        dict_info[line[0:6]] = caracter_remove(line[106:])
-    info_txt.close()
-    return dict_info
+    return analyze_file(arq, slice(0, 6), slice(106, None))
 
 def conectar_banco(ip):
     try:
@@ -93,61 +73,42 @@ def conectar_banco(ip):
         return None
 
 def infoSystel_writer(arq, d_info, d_forn, d_aler, d_fra, d_con, ip):
-    item = open(arq, 'r')
+    db = conectar_banco(ip)
+    with open(arq, 'r') as item:
+        for line in item:
+            lote = line[90:102]
+            cod_plu = line[3:9]
+            cod_info = line[68:74]
+            cod_aler = line[126:130]
+            cod_forn = line[86:90]
+            cod_frac = line[122:126]
+            cod_cons = line[134:138]
 
-    if True:
-        try: pass
-        except: print('erro')
-        passw = '1234'
-        user = 'user'
-        if ip == 'localhost':
-            passw = 'postgres'
-            user = 'postgres'
-        
-        if True:
-            db_acess = f'pq://{user}:{passw}@{ip}:5432/cuora'
-            db = conectar_banco(ip)
-            for line in item:
-                lote = line[90:102]
-                cod_plu = line[3:9]
-                cod_info = line[68:74]
-                cod_aler = line[126:130]
-                cod_forn = line[86:90]
-                cod_frac = line[122:126]
-                cod_cons = line[134:138]
-                espaco =  (' '*1)
-                
-                info = d_info[cod_info]  if cod_info in d_info else " "
-                aler = d_aler[cod_aler] if cod_aler in d_aler else " "
-                forn = d_forn[cod_forn] if cod_forn in d_forn else " "
-                cons = d_con[cod_cons] if cod_cons in d_con else " "
-                frac = d_fra[cod_frac] if cod_frac in d_fra else " "
+            info = d_info[cod_info] if cod_info in d_info else " "
+            aler = d_aler[cod_aler] if cod_aler in d_aler else " "
+            forn = d_forn[cod_forn] if cod_forn in d_forn else " "
+            cons = d_con[cod_cons] if cod_cons in d_con else " "
+            frac = d_fra[cod_frac] if cod_frac in d_fra else " "
 
-                if len(forn) < 158 and forn != " ":
-                    forn = forn + ' '*(158- len(forn))
+            if len(forn) < 158 and forn != " ":
+                forn = forn + ' ' * (158 - len(forn))
 
-                
-                forn_frac = forn + ' ' + frac
+            forn_frac = forn + ' ' + frac
+            lote = int(lote)
 
-                lote = int(lote)
+            if lote > 0:
+                enviar_inf(str(lote), cod_plu, db, 'lot')
+            if info != " ":
+                enviar_inf(d_info[cod_info], cod_plu, db, 'extra_field1')
+            if aler != " ":
+                enviar_inf(d_aler[cod_aler], cod_plu, db, 'extra_field2')
+            if cons != " ":
+                enviar_inf(d_con[cod_cons], cod_plu, db, 'preservation_info')
+            if forn != " " or frac != " ":
+                enviar_inf(forn_frac, cod_plu, db, 'ingredients')
 
-                if lote > 0:
-                    enviar_inf(str(lote), cod_plu, db, 'lot')
-                if not(info ==  " "):
-                    enviar_inf(d_info[cod_info], cod_plu, db, 'extra_field1')
-                if not(aler ==  " "):
-                    enviar_inf(d_aler[cod_aler], cod_plu, db, 'extra_field2')
-                if not(cons ==  " "):
-                    enviar_inf(d_con[cod_cons], cod_plu, db, 'preservation_info')
-                if not(forn ==  " " and frac ==  " "):
-                    enviar_inf(forn_frac, cod_plu, db, 'ingredients')
-
-            db.close()
-            print(ip)
-        
-
-    print('hm')
-    item.close()
+    db.close()
+    print(ip)
 
 
 def itens_analize(arq):
@@ -168,70 +129,43 @@ def itens_analize(arq):
 
 #DB
 
+_ALLOWED_COLUMNS = {'lot', 'extra_field1', 'extra_field2', 'preservation_info', 'ingredients', 'tare'}
+
 def enviar_inf(t, p, db, campo):
-    plu = p
-    tara = t
-    comando = f"""UPDATE product
-               set {campo} = '{tara}'
-               WHERE product_id = {plu}"""
+    if campo not in _ALLOWED_COLUMNS:
+        print(f"Coluna não permitida: {campo}")
+        return
     cur = db.cursor()
-    cur.execute(comando)
+    cur.execute(f"UPDATE product SET {campo} = %s WHERE product_id = %s", (t, p))
+    db.commit()
 
 
 def file_ports_ex():
     try:
-        try:
-            teste = open('porta.txt', 'r')
-            teste.close()
-            return open('porta.txt', 'r')
-        except:
-            try:
-                teste2 = open('porta.txt', 'r')
-                teste2.close()
-                return open('porta.txt', 'r')
-            except:
-                teste3 = open('porta.txt', 'w')
-                teste3.close()
-                return open('porta.txt', 'r')
-    except: print('erro ao ler arquivo de portas')
+        if not os.path.isfile('porta.txt'):
+            open('porta.txt', 'w').close()
+        return open('porta.txt', 'r')
+    except OSError as e:
+        print('erro ao ler arquivo de portas:', e)
 
 
 
 
+
+_SETOR_NOMES = {
+    '01': 'GERAL', '02': 'HORTIFRUTI', '03': 'PADARIA', '04': 'AÇOGUE',
+    '05': 'FRIOS', '06': 'PREPARAÇÃO', '07': 'NOBRE', '08': 'HORTIFRUTI',
+    '09': 'GERAL 09', '10': 'GERAL 10', '11': 'GERAL 11', '12': 'GERAL 12',
+}
 
 def setorWrite(array_setor):
     arquivo = '../setor.txt'
     if not (os.path.isfile(arquivo)):
         with open(arquivo, 'w') as setor_file:
             for i in range(1, 13):
-                setor = str(i)
-                if len(setor) < 2: setor = '0' + setor
-                nome = ""
-                match setor:
-                    case '01':
-                        nome = "GERAL"
-                    case '02':
-                        nome = "HORTIFRUTI"
-                    case '03':
-                        nome = "PADARIA"
-                    case '04':
-                        nome = "AÇOGUE"
-                    case '05':
-                        nome = "FRIOS"
-                    case '06':
-                        nome = "PREPARAÇÃO"
-                    case '07':
-                        nome = "NOBRE"
-                    case '08':
-                        nome = "HORTIFRUTI"
-                    case '09':
-                        nome = "GERAL 09"
-                    case '10':
-                        nome = "GERAL 10"
-                    case '11':
-                        nome = "GERAL 11"
-                    case '12':
-                        pass
+                setor = str(i).zfill(2)
+                nome = _SETOR_NOMES.get(setor, f'GERAL {setor}')
+                setor_file.write(f'{setor}{nome}\n')
                     
 
 
@@ -308,12 +242,13 @@ def main():
                 else:
                     info = ""
                     pass
-                if(os.path.isfile('../infnutri.bak')):
+                if os.path.isfile('../infnutri.bak'):
                     arquivoInfonutri = open('../infnutri.bak', 'r')
-                elif(os.path.isfile('../infnutri.bak')):
+                elif os.path.isfile('../infnutri.txt'):
                     arquivoInfonutri = open('../infnutri.txt', 'r')
                 else:
-                    arquivoInfonutri = open('../infnutri.bak', 'w')
+                    open('../infnutri.bak', 'w').close()
+                    arquivoInfonutri = open('../infnutri.bak', 'r')
                 
                 itens_analize(arquivo)
 
